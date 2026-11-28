@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Library Knowledge Graph</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+<header class="site-header">
+    <div class="container header-inner">
+        <a class="brand" href="#dashboard">
+            <span class="brand-icon">&#128214;</span>
+            <span>Library Knowledge Graph</span>
+        </a>
+        <nav class="main-nav" aria-label="Main navigation">
+            <a href="#dashboard">Dashboard</a>
+            <a href="#import">Import CSV</a>
+            <a href="#add-book">Add Book</a>
+            <a href="#search">Search</a>
+            <a href="#browse">Browse</a>
+            <a href="#graph">Graph</a>
+        </nav>
+    </div>
+</header>
+
+<main class="container">
+
+    <!-- Connection status -->
+    <div id="connection-banner" class="banner banner-info">Checking connection to Neo4j...</div>
+
+    <!-- ======================= DASHBOARD ======================= -->
+    <section id="dashboard" class="panel">
+        <div class="panel-head">
+            <h2>Dashboard</h2>
+            <button type="button" id="refresh-stats-btn" class="btn btn-secondary">Refresh</button>
+        </div>
+        <p class="muted">Live counts read directly from the Neo4j graph.</p>
+        <div class="stats-grid">
+            <div class="stat-card"><span class="stat-label">Total Books</span><span class="stat-value" id="stat-books">-</span></div>
+            <div class="stat-card"><span class="stat-label">Total Authors</span><span class="stat-value" id="stat-authors">-</span></div>
+            <div class="stat-card"><span class="stat-label">Total Genres</span><span class="stat-value" id="stat-genres">-</span></div>
+            <div class="stat-card"><span class="stat-label">Total Publishers</span><span class="stat-value" id="stat-publishers">-</span></div>
+            <div class="stat-card"><span class="stat-label">Total Relationships</span><span class="stat-value" id="stat-relationships">-</span></div>
+        </div>
+    </section>
+
+    <!-- ======================= CSV IMPORT ======================= -->
+    <section id="import" class="panel">
+        <h2>CSV Import</h2>
+        <p class="muted">
+            Required columns: <code>title, author, genre, publisher, isbn, year</code>.
+            Alternatives such as <code>book_title</code>, <code>author_name</code>,
+            <code>publisher_name</code> and <code>publication_year</code> are recognised automatically.
+        </p>
+
+        <form id="upload-form" class="inline-form">
+            <label for="csv-file" class="field-label">Choose CSV File</label>
+            <input type="file" id="csv-file" accept=".csv">
+            <button type="submit" id="upload-btn" class="btn btn-primary">Upload CSV</button>
+        </form>
+
+        <form id="data-folder-form" class="inline-form">
+            <label for="data-file-select" class="field-label">Or import a file from the <code>data</code> folder</label>
+            <select id="data-file-select"></select>
+            <button type="submit" id="data-import-btn" class="btn btn-secondary">Import Selected File</button>
+        </form>
+
+        <div id="import-message" class="alert hidden"></div>
+
+        <div id="import-result" class="hidden">
+            <h3>Import Result</h3>
+            <div class="result-grid">
+                <div><span class="result-label">File name</span><span id="res-file">-</span></div>
+                <div><span class="result-label">Total rows</span><span id="res-total">0</span></div>
+                <div><span class="result-label">Successfully imported</span><span id="res-imported" class="text-success">0</span></div>
+                <div><span class="result-label">Duplicates skipped</span><span id="res-duplicates" class="text-warning">0</span></div>
+                <div><span class="result-label">Failed rows</span><span id="res-failed" class="text-danger">0</span></div>
+            </div>
+            <div id="res-errors-wrap" class="hidden">
+                <h4>Error details</h4>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>Row</th><th>Problem</th></tr></thead>
+                        <tbody id="res-errors"></tbody>
+                    </table>
+                </div>
+                <p id="res-truncated" class="muted hidden">Only the first 200 messages are shown.</p>
+            </div>
+            <div id="res-duplicates-wrap" class="hidden">
+                <h4>Skipped duplicates</h4>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>Row</th><th>Note</th></tr></thead>
+                        <tbody id="res-duplicate-list"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ======================= ADD BOOK ======================= -->
+    <section id="add-book" class="panel">
+        <h2>Add Book Manually</h2>
+        <form id="add-book-form" novalidate>
+            <div class="form-grid">
+                <div class="form-group">
+                    <label for="book-title">Book Title</label>
+                    <input type="text" id="book-title" name="title" placeholder="e.g. 1984" maxlength="255">
+                </div>
+                <div class="form-group">
+                    <label for="book-author">Author</label>
+                    <input type="text" id="book-author" name="author" placeholder="e.g. George Orwell" maxlength="255">
+                </div>
+                <div class="form-group">
+                    <label for="book-genre">Genre</label>
+                    <input type="text" id="book-genre" name="genre" placeholder="e.g. Science Fiction" maxlength="255">
+                </div>
+                <div class="form-group">
+                    <label for="book-publisher">Publisher</label>
+                    <input type="text" id="book-publisher" name="publisher" placeholder="e.g. Penguin" maxlength="255">
+                </div>
+                <div class="form-group">
+                    <label for="book-isbn">ISBN</label>
+                    <input type="text" id="book-isbn" name="isbn" placeholder="10 or 13 digits" maxlength="20">
+                </div>
+                <div class="form-group">
+                    <label for="book-year">Publication Year</label>
+                    <input type="text" id="book-year" name="year" placeholder="e.g. 1949" maxlength="4" inputmode="numeric">
+                </div>
+            </div>
+            <button type="submit" id="add-book-btn" class="btn btn-primary">Add Book</button>
+        </form>
+        <div id="add-book-message" class="alert hidden"></div>
+    </section>
+
+    <!-- ======================= SEARCH ======================= -->
+    <section id="search" class="panel">
+        <h2>Search the Library</h2>
+        <div class="tabs" role="tablist">
+            <button type="button" class="tab active" data-search="author">By Author</button>
+            <button type="button" class="tab" data-search="genre">By Genre</button>
+            <button type="button" class="tab" data-search="publisher">By Publisher</button>
+            <button type="button" class="tab" data-search="isbn">By ISBN</button>
+        </div>
+        <form id="search-form" class="inline-form">
+            <input type="text" id="search-input" placeholder="e.g. George Orwell" autocomplete="off">
+            <button type="submit" id="search-btn" class="btn btn-primary">Search</button>
+        </form>
+        <div id="search-message" class="alert hidden"></div>
+        <div id="search-results-wrap" class="hidden">
+            <p id="search-count" class="muted"></p>
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th>Title</th><th>Author</th><th>Genre</th><th>Publisher</th><th>ISBN</th><th>Year</th></tr></thead>
+                    <tbody id="search-results"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- ======================= BROWSE ======================= -->
+    <section id="browse" class="panel">
+        <div class="panel-head">
+            <h2>Browse All Books</h2>
+            <button type="button" id="refresh-books-btn" class="btn btn-secondary">Refresh</button>
+        </div>
+        <div id="browse-message" class="alert hidden"></div>
+        <p id="browse-count" class="muted"></p>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>Title</th><th>Author</th><th>Genre</th><th>Publisher</th><th>ISBN</th><th>Year</th></tr></thead>
+                <tbody id="browse-results"></tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- ======================= GRAPH ======================= -->
+    <section id="graph" class="panel">
+        <div class="panel-head">
+            <h2>Graph Visualization</h2>
+            <div class="inline-form no-margin">
+                <label for="graph-limit" class="field-label">Books shown</label>
+                <select id="graph-limit">
+                    <option value="20">20</option>
+                    <option value="40" selected>40</option>
+                    <option value="80">80</option>
+                    <option value="150">150</option>
+                </select>
+                <button type="button" id="refresh-graph-btn" class="btn btn-secondary">Refresh Graph</button>
+            </div>
+        </div>
+        <p class="muted">
+            Drawn from live Neo4j data: <strong>Author</strong> &rarr; (WROTE) &rarr; <strong>Book</strong>
+            &rarr; (HAS_GENRE) &rarr; <strong>Genre</strong>, and Book &rarr; (PUBLISHED_BY) &rarr; <strong>Publisher</strong>.
+            Drag a node to move it; click a node to highlight its connections.
+        </p>
+        <div class="legend">
+            <span><i class="dot dot-author"></i> Author</span>
+            <span><i class="dot dot-book"></i> Book</span>
+            <span><i class="dot dot-genre"></i> Genre</span>
+            <span><i class="dot dot-publisher"></i> Publisher</span>
+        </div>
+        <div id="graph-message" class="alert hidden"></div>
+        <div id="graph-container" class="graph-container"></div>
+    </section>
+
+</main>
+
+<footer class="site-footer">
+    <div class="container">Library Knowledge Graph &middot; Flask + Neo4j + Vanilla JavaScript</div>
+</footer>
+
+<script src="{{ url_for('static', filename='js/script.js') }}"></script>
+</body>
+</html>
